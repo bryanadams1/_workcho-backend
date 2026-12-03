@@ -76,7 +76,7 @@ public class MenuService {
                 || monday.getDayOfWeek() != DayOfWeek.MONDAY) {
 
             throw new IllegalArgumentException(
-                    "The menu must start on a Monday"
+                    "The menu must start on a Monday."
             );
         }
 
@@ -86,13 +86,13 @@ public class MenuService {
                 || !orderingClosesAt.isAfter(now)) {
 
             throw new IllegalArgumentException(
-                    "The ordering closing date and time must be in the future"
+                    "The ordering closing date and time must be in the future."
             );
         }
 
         if (weeklyMenuRepository.existsByWeekStart(monday)) {
             throw new IllegalArgumentException(
-                    "A menu already exists for this week"
+                    "A menu already exists for this week."
             );
         }
 
@@ -113,7 +113,8 @@ public class MenuService {
 
         WeeklyMenu savedMenu = weeklyMenuRepository.save(menu);
 
-        // Automatically create Monday to Friday.
+        // Automatically create all five weekdays.
+        // Meal options are optional for every weekday.
         for (int i = 0; i < 5; i++) {
 
             MenuDay day = new MenuDay();
@@ -157,21 +158,32 @@ public class MenuService {
 
         if (menu.getStatus() != MenuStatus.DRAFT) {
             throw new IllegalArgumentException(
-                    "Meals can only be added to draft menus"
+                    "Meals can only be added to draft menus."
             );
         }
 
         String cleanName = mealName == null ? "" : mealName.trim();
 
         if (cleanName.isBlank()) {
-            throw new IllegalArgumentException("Meal name is required");
-        }
-
-        if (foodOptionRepository.findByMenuDayId(menuDayId).size() >= 4) {
             throw new IllegalArgumentException(
-                    "A day cannot have more than four meal options"
+                    "Meal name is required."
             );
         }
+
+        if (cleanName.length() > 150) {
+            throw new IllegalArgumentException(
+                    "Meal name cannot exceed 150 characters."
+            );
+        }
+
+        if (description != null && description.length() > 500) {
+            throw new IllegalArgumentException(
+                    "Description cannot exceed 500 characters."
+            );
+        }
+
+        // No fixed meal-count restriction.
+        // Shared Services can add fewer or more than three options.
 
         FoodOption option = new FoodOption();
 
@@ -206,7 +218,7 @@ public class MenuService {
 
         if (menu.getStatus() != MenuStatus.DRAFT) {
             throw new IllegalArgumentException(
-                    "Only draft menus can be published"
+                    "Only draft menus can be published."
             );
         }
 
@@ -216,31 +228,23 @@ public class MenuService {
                 || !menu.getOrderingClosesAt().isAfter(now)) {
 
             throw new IllegalArgumentException(
-                    "The ordering closing date and time must be in the future"
+                    "The ordering closing date and time must be in the future."
             );
         }
 
         List<MenuDay> days =
                 menuDayRepository.findByWeeklyMenuIdOrderByMenuDateAsc(menuId);
 
+        // The five weekday records must exist.
+        // Individual weekdays do not need meal options.
         if (days.size() != 5) {
             throw new IllegalArgumentException(
-                    "The weekly menu must contain five weekdays"
+                    "The weekly menu must contain five weekdays."
             );
         }
 
-        for (MenuDay day : days) {
-
-            int count = foodOptionRepository
-                    .findByMenuDayId(day.getId()).size();
-
-            if (count < 3 || count > 4) {
-                throw new IllegalArgumentException(
-                        day.getDayOfWeek()
-                                + " must have three or four meal options"
-                );
-            }
-        }
+        // No minimum or maximum meal requirement.
+        // A weekday may have zero, one, three, four, or more options.
 
         // Publishing immediately opens ordering.
         menu.setOrderingOpensAt(now);

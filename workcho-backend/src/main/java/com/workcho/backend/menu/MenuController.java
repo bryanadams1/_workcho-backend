@@ -50,10 +50,9 @@ public class MenuController {
     ) {
     }
 
+    // GET MENUS
     @GetMapping
-    public List<WeeklyMenu> getMenus(
-            Authentication authentication
-    ) {
+    public List<WeeklyMenu> getMenus(Authentication authentication) {
 
         boolean isAdmin = authentication.getAuthorities()
                 .stream()
@@ -75,6 +74,7 @@ public class MenuController {
                 );
     }
 
+    // CREATE WEEKLY MENU
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<WeeklyMenu> createMenu(
@@ -88,7 +88,7 @@ public class MenuController {
                 ));
     }
 
-    // JSON meal endpoint.
+    // ADD MEAL USING JSON
     @PostMapping(
             value = "/{dayId}/meals",
             consumes = MediaType.APPLICATION_JSON_VALUE
@@ -108,7 +108,7 @@ public class MenuController {
                 ));
     }
 
-    // Multipart meal endpoint with image upload.
+    // ADD MEAL WITH IMAGE UPLOAD
     @PostMapping(
             value = "/{dayId}/meals",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -175,6 +175,7 @@ public class MenuController {
         }
     }
 
+    // PUBLISH WEEKLY MENU
     @PostMapping("/{menuId}/publish")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<WeeklyMenu> publishMenu(
@@ -186,6 +187,7 @@ public class MenuController {
         );
     }
 
+    // GET WEEKDAYS
     @GetMapping("/{menuId}/days")
     public List<MenuDay> getMenuDays(
             @PathVariable Long menuId
@@ -193,6 +195,7 @@ public class MenuController {
         return menuService.getMenuDays(menuId);
     }
 
+    // GET MEALS FOR A WEEKDAY
     @GetMapping("/days/{dayId}/meals")
     public List<FoodOption> getFoodOptions(
             @PathVariable Long dayId

@@ -1,2 +1,25 @@
-# Project exclude paths
-/.
+
+# Java / Spring Boot
+**/target/
+*.class
+*.log
+
+# IntelliJ
+.idea/
+*.iml
+
+# React / Vite
+**/node_modules/
+**/dist/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded files
+/uploads/
+
+# Operating system
+.DS_Store
+Thumbs.db
