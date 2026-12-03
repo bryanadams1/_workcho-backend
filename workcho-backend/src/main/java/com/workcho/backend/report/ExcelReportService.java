@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -48,9 +47,9 @@ public class ExcelReportService {
         }
     }
 
-    // --------------------------------------------------
+    // ==================================================
     // 1. PAYROLL SUMMARY
-    // --------------------------------------------------
+    // ==================================================
 
     private void createPayrollSheet(
             Workbook workbook,
@@ -62,7 +61,7 @@ public class ExcelReportService {
 
         createTitle(
                 sheet,
-                "WORKCHO - WEEKLY PAYROLL SUMMARY",
+                "WORKCHO | WEEKLY PAYROLL SUMMARY",
                 report,
                 styles
         );
@@ -96,34 +95,39 @@ public class ExcelReportService {
                         .toList();
 
         int rowIndex = 6;
-        BigDecimal totalDebit = BigDecimal.ZERO;
         int totalDays = 0;
+        BigDecimal totalDebit = BigDecimal.ZERO;
 
         for (ReportResponse.EmployeeOrderReport employee : employees) {
 
             Row row = sheet.createRow(rowIndex);
 
-            createTextCell(row, 0, employee.employeeId(), styles.body(rowIndex));
-            createTextCell(row, 1, employee.employeeName(), styles.body(rowIndex));
-            createTextCell(row, 2, employee.department(), styles.body(rowIndex));
-            createTextCell(row, 3, employee.email(), styles.body(rowIndex));
+            createTextCell(row, 0, employee.employeeId(),
+                    styles.body(rowIndex));
 
-            createNumberCell(
-                    row, 4, employee.daysOrdered(), styles.body(rowIndex)
-            );
+            createTextCell(row, 1, employee.employeeName(),
+                    styles.body(rowIndex));
 
-            createCurrencyCell(
-                    row, 5, employee.totalDebit(), styles.currency(rowIndex)
-            );
+            createTextCell(row, 2, employee.department(),
+                    styles.body(rowIndex));
 
-            createTextCell(row, 6, employee.status(), styles.body(rowIndex));
+            createTextCell(row, 3, employee.email(),
+                    styles.body(rowIndex));
+
+            createNumberCell(row, 4, employee.daysOrdered(),
+                    styles.body(rowIndex));
+
+            createCurrencyCell(row, 5, employee.totalDebit(),
+                    styles.currency(rowIndex));
+
+            createTextCell(row, 6, employee.status(),
+                    styles.body(rowIndex));
 
             if (employee.totalDebit() != null) {
                 totalDebit = totalDebit.add(employee.totalDebit());
             }
 
             totalDays += employee.daysOrdered();
-
             rowIndex++;
         }
 
@@ -136,27 +140,28 @@ public class ExcelReportService {
 
         createNumberCell(totalRow, 4, totalDays, styles.total);
 
-        createCurrencyCell(totalRow, 5, totalDebit, styles.totalCurrency);
+        createCurrencyCell(
+                totalRow, 5, totalDebit, styles.totalCurrency
+        );
 
         createTextCell(totalRow, 6, "", styles.total);
 
         sheet.setAutoFilter(
-                new CellRangeAddress(5, Math.max(5, rowIndex - 1), 0, 6)
+                new CellRangeAddress(
+                        5, Math.max(5, rowIndex - 1), 0, 6
+                )
         );
 
         sheet.createFreezePane(0, 6);
 
-        setColumnWidths(
-                sheet,
-                16, 26, 22, 32, 15, 21, 18
-        );
+        setColumnWidths(sheet, 16, 27, 22, 34, 15, 22, 18);
 
         configurePrint(sheet);
     }
 
-    // --------------------------------------------------
+    // ==================================================
     // 2. DAILY MEAL BREAKDOWN
-    // --------------------------------------------------
+    // ==================================================
 
     private void createMealBreakdownSheet(
             Workbook workbook,
@@ -168,7 +173,7 @@ public class ExcelReportService {
 
         createTitle(
                 sheet,
-                "WORKCHO - DAILY MEAL REQUIREMENTS",
+                "WORKCHO | DAILY MEAL REQUIREMENTS",
                 report,
                 styles
         );
@@ -278,19 +283,21 @@ public class ExcelReportService {
         createNumberCell(totalRow, 3, grandTotal, styles.total);
 
         sheet.setAutoFilter(
-                new CellRangeAddress(5, Math.max(5, rowIndex - 1), 0, 3)
+                new CellRangeAddress(
+                        5, Math.max(5, rowIndex - 1), 0, 3
+                )
         );
 
         sheet.createFreezePane(0, 6);
 
-        setColumnWidths(sheet, 20, 20, 42, 22);
+        setColumnWidths(sheet, 20, 20, 44, 22);
 
         configurePrint(sheet);
     }
 
-    // --------------------------------------------------
+    // ==================================================
     // 3. WEEKLY OVERVIEW
-    // --------------------------------------------------
+    // ==================================================
 
     private void createOverviewSheet(
             Workbook workbook,
@@ -302,12 +309,14 @@ public class ExcelReportService {
 
         createTitle(
                 sheet,
-                "WORKCHO - WEEKLY MANAGEMENT REPORT",
+                "WORKCHO | WEEKLY MANAGEMENT REPORT",
                 report,
                 styles
         );
 
-        createSectionTitle(sheet, 4, "WEEKLY PERFORMANCE", styles);
+        createSectionTitle(
+                sheet, 4, "WEEKLY PERFORMANCE", styles
+        );
 
         createMetric(
                 sheet, 6, "TOTAL ORDERS",
@@ -320,7 +329,9 @@ public class ExcelReportService {
         );
 
         Row debitLabel = sheet.createRow(10);
-        debitLabel.createCell(0).setCellValue("TOTAL EMPLOYEE DEBIT");
+        debitLabel.createCell(0).setCellValue(
+                "TOTAL EMPLOYEE DEBIT"
+        );
         debitLabel.getCell(0).setCellStyle(styles.metricLabel);
 
         Row debitValue = sheet.createRow(11);
@@ -331,7 +342,9 @@ public class ExcelReportService {
         );
         debitValue.getCell(0).setCellStyle(styles.metricCurrency);
 
-        createSectionTitle(sheet, 14, "DAILY ORDER SUMMARY", styles);
+        createSectionTitle(
+                sheet, 14, "DAILY ORDER SUMMARY", styles
+        );
 
         String[] headers = {
                 "Date",
@@ -387,14 +400,14 @@ public class ExcelReportService {
         createTextCell(totalRow, 1, "", styles.total);
         createNumberCell(totalRow, 2, weeklyTotal, styles.total);
 
-        setColumnWidths(sheet, 27, 24, 25);
+        setColumnWidths(sheet, 28, 24, 25);
 
         configurePrint(sheet);
     }
 
-    // --------------------------------------------------
+    // ==================================================
     // COMMON LAYOUT HELPERS
-    // --------------------------------------------------
+    // ==================================================
 
     private void createTitle(
             Sheet sheet,
@@ -404,7 +417,7 @@ public class ExcelReportService {
     ) {
 
         Row titleRow = sheet.createRow(0);
-        titleRow.setHeightInPoints(30);
+        titleRow.setHeightInPoints(34);
 
         Cell titleCell = titleRow.createCell(0);
         titleCell.setCellValue(title);
@@ -440,7 +453,7 @@ public class ExcelReportService {
     ) {
 
         Row row = sheet.createRow(rowIndex);
-        row.setHeightInPoints(25);
+        row.setHeightInPoints(27);
 
         for (int i = 0; i < headers.length; i++) {
 
@@ -527,7 +540,10 @@ public class ExcelReportService {
         cell.setCellStyle(style);
     }
 
-    private void setColumnWidths(Sheet sheet, int... widths) {
+    private void setColumnWidths(
+            Sheet sheet,
+            int... widths
+    ) {
 
         for (int i = 0; i < widths.length; i++) {
             sheet.setColumnWidth(i, widths[i] * 256);
@@ -546,15 +562,15 @@ public class ExcelReportService {
 
         sheet.setFitToPage(true);
 
-        sheet.setMargin(Sheet.LeftMargin, 0.3);
-        sheet.setMargin(Sheet.RightMargin, 0.3);
+        sheet.setMargin(Sheet.LeftMargin, 0.35);
+        sheet.setMargin(Sheet.RightMargin, 0.35);
         sheet.setMargin(Sheet.TopMargin, 0.5);
         sheet.setMargin(Sheet.BottomMargin, 0.5);
     }
 
-    // --------------------------------------------------
-    // EXCEL STYLES
-    // --------------------------------------------------
+    // ==================================================
+    // PROFESSIONAL EXCEL STYLES
+    // ==================================================
 
     private static class Styles {
 
@@ -574,71 +590,69 @@ public class ExcelReportService {
 
             this.workbook = workbook;
 
+            // Main title: white background, navy text
             Font titleFont = workbook.createFont();
             titleFont.setBold(true);
-            titleFont.setFontHeightInPoints((short) 16);
-            titleFont.setColor(IndexedColors.WHITE.getIndex());
+            titleFont.setFontHeightInPoints((short) 17);
+            titleFont.setColor(IndexedColors.DARK_BLUE.getIndex());
 
             title = workbook.createCellStyle();
             title.setFont(titleFont);
-            title.setFillForegroundColor(
-                    IndexedColors.DARK_BLUE.getIndex()
-            );
-            title.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             title.setAlignment(HorizontalAlignment.LEFT);
             title.setVerticalAlignment(VerticalAlignment.CENTER);
 
+            // Subtitle
             Font subtitleFont = workbook.createFont();
             subtitleFont.setFontHeightInPoints((short) 10);
-            subtitleFont.setItalic(true);
             subtitleFont.setColor(IndexedColors.GREY_50_PERCENT.getIndex());
 
             subtitle = workbook.createCellStyle();
             subtitle.setFont(subtitleFont);
             subtitle.setVerticalAlignment(VerticalAlignment.CENTER);
 
+            // Table headers: muted blue-grey
             Font headerFont = workbook.createFont();
             headerFont.setBold(true);
+            headerFont.setFontHeightInPoints((short) 10);
             headerFont.setColor(IndexedColors.WHITE.getIndex());
 
             header = workbook.createCellStyle();
             header.setFont(headerFont);
-            header.setFillForegroundColor(
-                    IndexedColors.DARK_BLUE.getIndex()
-            );
+            header.setFillForegroundColor(IndexedColors.BLUE_GREY.getIndex());
             header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             header.setAlignment(HorizontalAlignment.CENTER);
             header.setVerticalAlignment(VerticalAlignment.CENTER);
             header.setWrapText(true);
             addBorders(header);
 
+            // Section headers: very light blue
             Font sectionFont = workbook.createFont();
             sectionFont.setBold(true);
-            sectionFont.setColor(IndexedColors.WHITE.getIndex());
             sectionFont.setFontHeightInPoints((short) 11);
+            sectionFont.setColor(IndexedColors.DARK_BLUE.getIndex());
 
             section = workbook.createCellStyle();
             section.setFont(sectionFont);
             section.setFillForegroundColor(
-                    IndexedColors.DARK_TEAL.getIndex()
+                    IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex()
             );
             section.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            section.setVerticalAlignment(VerticalAlignment.CENTER);
 
+            // Metric labels
             Font metricLabelFont = workbook.createFont();
             metricLabelFont.setBold(true);
-            metricLabelFont.setColor(
-                    IndexedColors.GREY_50_PERCENT.getIndex()
-            );
+            metricLabelFont.setFontHeightInPoints((short) 10);
+            metricLabelFont.setColor(IndexedColors.GREY_50_PERCENT.getIndex());
 
             metricLabel = workbook.createCellStyle();
             metricLabel.setFont(metricLabelFont);
 
+            // Metric values
             Font metricValueFont = workbook.createFont();
             metricValueFont.setBold(true);
             metricValueFont.setFontHeightInPoints((short) 20);
-            metricValueFont.setColor(
-                    IndexedColors.DARK_BLUE.getIndex()
-            );
+            metricValueFont.setColor(IndexedColors.DARK_BLUE.getIndex());
 
             metricValue = workbook.createCellStyle();
             metricValue.setFont(metricValueFont);
@@ -649,14 +663,15 @@ public class ExcelReportService {
                     workbook.createDataFormat().getFormat(CURRENCY_FORMAT)
             );
 
+            // Totals: subtle light blue background
             Font totalFont = workbook.createFont();
             totalFont.setBold(true);
-            totalFont.setColor(IndexedColors.WHITE.getIndex());
+            totalFont.setColor(IndexedColors.DARK_BLUE.getIndex());
 
             total = workbook.createCellStyle();
             total.setFont(totalFont);
             total.setFillForegroundColor(
-                    IndexedColors.DARK_BLUE.getIndex()
+                    IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex()
             );
             total.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             addBorders(total);
@@ -680,6 +695,7 @@ public class ExcelReportService {
 
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             style.setVerticalAlignment(VerticalAlignment.CENTER);
+
             addBorders(style);
 
             return style;

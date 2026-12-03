@@ -1,6 +1,7 @@
 
 package com.workcho.backend.auth;
 
+import com.workcho.backend.audit.AuditService;
 import com.workcho.backend.employee.Employee;
 import com.workcho.backend.employee.EmployeeRepository;
 
@@ -23,6 +24,7 @@ public class PasswordResetService {
     private final PasswordResetVerificationRepository resetRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final AuditService auditService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -31,13 +33,15 @@ public class PasswordResetService {
             EmployeeRepository employeeRepository,
             PasswordResetVerificationRepository resetRepository,
             PasswordEncoder passwordEncoder,
-            EmailService emailService
+            EmailService emailService,
+            AuditService auditService
     ) {
         this.userRepository = userRepository;
         this.employeeRepository = employeeRepository;
         this.resetRepository = resetRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -83,6 +87,12 @@ public class PasswordResetService {
 
         emailService.sendPasswordResetOtp(employee.getEmail(), otp);
 
+        auditService.record(
+                employee.getEmployeeId(),
+                "PASSWORD_RESET_REQUESTED",
+                "Password reset verification code successfully sent"
+        );
+
         return GENERIC_MESSAGE;
     }
 
@@ -97,46 +107,61 @@ public class PasswordResetService {
         Employee employee = employeeRepository
                 .findByEmployeeId(employeeId.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid or expired reset code."));
+                        new IllegalArgumentException(
+                                "Invalid or expired reset code."));
 
         if (!employee.isActive()
                 || !employee.getEmail().equalsIgnoreCase(email.trim())) {
 
-            throw new IllegalArgumentException("Invalid or expired reset code.");
+            throw new IllegalArgumentException(
+                    "Invalid or expired reset code.");
         }
 
         User user = userRepository
                 .findByEmployee_EmployeeId(employeeId.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid or expired reset code."));
+                        new IllegalArgumentException(
+                                "Invalid or expired reset code."));
 
         PasswordResetVerification verification = resetRepository
                 .findByEmployee_Id(employee.getId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid or expired reset code."));
+                        new IllegalArgumentException(
+                                "Invalid or expired reset code."));
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         if (!verification.getExpiresAt().isAfter(now)) {
             resetRepository.delete(verification);
-            throw new IllegalArgumentException("Invalid or expired reset code.");
+
+            throw new IllegalArgumentException(
+                    "Invalid or expired reset code.");
         }
 
         if (verification.getAttempts() >= 5) {
             resetRepository.delete(verification);
-            throw new IllegalArgumentException("Invalid or expired reset code.");
+
+            throw new IllegalArgumentException(
+                    "Invalid or expired reset code.");
         }
 
         if (!passwordEncoder.matches(otp, verification.getOtpHash())) {
             verification.setAttempts(verification.getAttempts() + 1);
             resetRepository.save(verification);
 
-            throw new IllegalArgumentException("Invalid or expired reset code.");
+            throw new IllegalArgumentException(
+                    "Invalid or expired reset code.");
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
 
         resetRepository.delete(verification);
+
+        auditService.record(
+                employee.getEmployeeId(),
+                "PASSWORD_RESET_COMPLETED",
+                "Employee password successfully reset"
+        );
     }
 }

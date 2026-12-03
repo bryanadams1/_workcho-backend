@@ -1,5 +1,7 @@
+
 package com.workcho.backend.auth;
 
+import com.workcho.backend.audit.AuditService;
 import com.workcho.backend.employee.Employee;
 import com.workcho.backend.employee.EmployeeRepository;
 
@@ -19,6 +21,7 @@ public class AuthService {
     private final EmailVerificationRepository verificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final AuditService auditService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -27,13 +30,15 @@ public class AuthService {
             EmployeeRepository employeeRepository,
             EmailVerificationRepository verificationRepository,
             PasswordEncoder passwordEncoder,
-            EmailService emailService) {
+            EmailService emailService,
+            AuditService auditService) {
 
         this.userRepository = userRepository;
         this.employeeRepository = employeeRepository;
         this.verificationRepository = verificationRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -42,7 +47,8 @@ public class AuthService {
         Employee employee = employeeRepository
                 .findByEmployeeId(employeeId.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Registration details could not be verified"));
+                        new IllegalArgumentException(
+                                "Registration details could not be verified"));
 
         if (!employee.isActive()
                 || !employee.getEmail().equalsIgnoreCase(email.trim())) {
@@ -68,7 +74,8 @@ public class AuthService {
                     "Please wait before requesting another code");
         }
 
-        String otp = String.format("%06d", secureRandom.nextInt(1_000_000));
+        String otp = String.format("%06d",
+                secureRandom.nextInt(1_000_000));
 
         verification.setEmployee(employee);
         verification.setOtpHash(passwordEncoder.encode(otp));
@@ -79,6 +86,12 @@ public class AuthService {
         verificationRepository.save(verification);
 
         emailService.sendOtp(employee.getEmail(), otp);
+
+        auditService.record(
+                employee.getEmployeeId(),
+                "OTP_REQUESTED",
+                "Registration verification code successfully sent"
+        );
     }
 
     @Transactional(noRollbackFor = IllegalArgumentException.class)
@@ -91,11 +104,13 @@ public class AuthService {
         Employee employee = employeeRepository
                 .findByEmployeeId(employeeId.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid verification details"));
+                        new IllegalArgumentException(
+                                "Invalid verification details"));
 
         if (!employee.isActive()
                 || !employee.getEmail().equalsIgnoreCase(email.trim())) {
-            throw new IllegalArgumentException("Invalid verification details");
+            throw new IllegalArgumentException(
+                    "Invalid verification details");
         }
 
         if (userRepository.findByEmployee_EmployeeId(employeeId.trim()).isPresent()) {
@@ -105,13 +120,15 @@ public class AuthService {
         EmailVerification verification = verificationRepository
                 .findByEmployee_Id(employee.getId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Request a verification code first"));
+                        new IllegalArgumentException(
+                                "Request a verification code first"));
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         if (!verification.getExpiresAt().isAfter(now)) {
             verificationRepository.delete(verification);
-            throw new IllegalArgumentException("Verification code has expired");
+            throw new IllegalArgumentException(
+                    "Verification code has expired");
         }
 
         if (verification.getAttempts() >= 5) {
@@ -124,7 +141,8 @@ public class AuthService {
             verification.setAttempts(verification.getAttempts() + 1);
             verificationRepository.save(verification);
 
-            throw new IllegalArgumentException("Invalid verification code");
+            throw new IllegalArgumentException(
+                    "Invalid verification code");
         }
 
         User user = new User();
@@ -134,5 +152,11 @@ public class AuthService {
 
         userRepository.save(user);
         verificationRepository.delete(verification);
+
+        auditService.record(
+                employee.getEmployeeId(),
+                "ACCOUNT_REGISTERED",
+                "Employee account successfully created"
+        );
     }
 }

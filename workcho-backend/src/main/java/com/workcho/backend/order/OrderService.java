@@ -1,6 +1,7 @@
 
 package com.workcho.backend.order;
 
+import com.workcho.backend.audit.AuditService;
 import com.workcho.backend.employee.Employee;
 import com.workcho.backend.employee.EmployeeRepository;
 import com.workcho.backend.menu.FoodOption;
@@ -10,6 +11,8 @@ import com.workcho.backend.menu.MenuDayRepository;
 import com.workcho.backend.menu.MenuStatus;
 import com.workcho.backend.menu.WeeklyMenu;
 import com.workcho.backend.menu.WeeklyMenuRepository;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +38,8 @@ public class OrderService {
     private final WeeklyMenuRepository weeklyMenuRepository;
     private final MenuDayRepository menuDayRepository;
     private final FoodOptionRepository foodOptionRepository;
+    private final AuditService auditService;
+    private final HttpServletRequest httpServletRequest;
 
     public OrderService(
             FoodOrderRepository foodOrderRepository,
@@ -42,7 +47,9 @@ public class OrderService {
             EmployeeRepository employeeRepository,
             WeeklyMenuRepository weeklyMenuRepository,
             MenuDayRepository menuDayRepository,
-            FoodOptionRepository foodOptionRepository
+            FoodOptionRepository foodOptionRepository,
+            AuditService auditService,
+            HttpServletRequest httpServletRequest
     ) {
         this.foodOrderRepository = foodOrderRepository;
         this.selectionRepository = selectionRepository;
@@ -50,19 +57,20 @@ public class OrderService {
         this.weeklyMenuRepository = weeklyMenuRepository;
         this.menuDayRepository = menuDayRepository;
         this.foodOptionRepository = foodOptionRepository;
+        this.auditService = auditService;
+        this.httpServletRequest = httpServletRequest;
     }
 
-    // ==========================================
-    // EMPLOYEE: GET MY ORDER
-    // ==========================================
+    private String getClientIpAddress() {
+        return httpServletRequest.getRemoteAddr();
+    }
 
+    // EMPLOYEE: GET MY ORDER
     @Transactional(readOnly = true)
     public EmployeeOrderResponse getMyOrder(
             Long menuId,
             String employeeId
     ) {
-
-        // Employees can view both published and closed menus.
         getEmployeeVisibleMenu(menuId);
 
         FoodOrder order = foodOrderRepository
@@ -85,10 +93,7 @@ public class OrderService {
         return toEmployeeResponse(order);
     }
 
-    // ==========================================
     // EMPLOYEE: SAVE SELECTIONS
-    // ==========================================
-
     @Transactional
     public EmployeeOrderResponse saveSelections(
             Long menuId,
@@ -98,10 +103,7 @@ public class OrderService {
         return updateOrder(menuId, employeeId, request, false);
     }
 
-    // ==========================================
     // EMPLOYEE: SUBMIT ORDER
-    // ==========================================
-
     @Transactional
     public EmployeeOrderResponse submitOrder(
             Long menuId,
@@ -111,10 +113,7 @@ public class OrderService {
         return updateOrder(menuId, employeeId, request, true);
     }
 
-    // ==========================================
     // UPDATE ORDER
-    // ==========================================
-
     private EmployeeOrderResponse updateOrder(
             Long menuId,
             String employeeId,
@@ -128,10 +127,8 @@ public class OrderService {
             );
         }
 
-        // Only published menus can accept changes.
         WeeklyMenu menu = getPublishedMenu(menuId);
 
-        // Always use UTC for deadline enforcement.
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         if (now.isBefore(menu.getOrderingOpensAt())) {
@@ -272,13 +269,23 @@ public class OrderService {
 
         selectionRepository.saveAll(newSelections);
 
+        // Record successful order activity with client IP.
+        auditService.record(
+                employeeId,
+                submit ? "ORDER_SUBMITTED" : "ORDER_SAVED",
+                (submit ? "Submitted" : "Saved or updated")
+                        + " order ID " + savedOrder.getId()
+                        + " for menu ID " + menu.getId()
+                        + " (" + menu.getWeekStart()
+                        + " to " + menu.getWeekEnd() + ")"
+                        + ". Selected meals: " + newSelections.size(),
+                getClientIpAddress()
+        );
+
         return toEmployeeResponse(savedOrder);
     }
 
-    // ==========================================
     // ADMIN: GET ALL SUBMITTED AND LOCKED ORDERS
-    // ==========================================
-
     @Transactional(readOnly = true)
     public List<AdminOrderResponse> getAllOrdersForAdmin() {
 
@@ -331,10 +338,7 @@ public class OrderService {
         return response;
     }
 
-    // ==========================================
     // HELPER: GET PUBLISHED MENU FOR ORDERING
-    // ==========================================
-
     private WeeklyMenu getPublishedMenu(Long menuId) {
 
         WeeklyMenu menu = weeklyMenuRepository.findById(menuId)
@@ -354,10 +358,7 @@ public class OrderService {
         return menu;
     }
 
-    // ==========================================
     // HELPER: GET MENU FOR EMPLOYEE VIEWING
-    // ==========================================
-
     private WeeklyMenu getEmployeeVisibleMenu(Long menuId) {
 
         WeeklyMenu menu = weeklyMenuRepository.findById(menuId)
@@ -378,10 +379,7 @@ public class OrderService {
         return menu;
     }
 
-    // ==========================================
     // HELPER: EMPLOYEE RESPONSE
-    // ==========================================
-
     private EmployeeOrderResponse toEmployeeResponse(
             FoodOrder order
     ) {

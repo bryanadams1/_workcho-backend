@@ -1,6 +1,8 @@
 
 package com.workcho.backend.auth;
 
+import com.workcho.backend.audit.AuditService;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -13,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -27,17 +30,20 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final AuditService auditService;
 
     public AuthController(
             AuthService authService,
             PasswordResetService passwordResetService,
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            AuditService auditService
     ) {
         this.authService = authService;
         this.passwordResetService = passwordResetService;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.auditService = auditService;
     }
 
     // REQUEST RECORDS
@@ -88,7 +94,6 @@ public class AuthController {
 
     @GetMapping("/csrf")
     public ResponseEntity<?> csrf(CsrfToken csrfToken) {
-
         return ResponseEntity.ok(
                 java.util.Map.of("token", csrfToken.getToken())
         );
@@ -100,7 +105,6 @@ public class AuthController {
     public ResponseEntity<String> requestRegistrationOtp(
             @Valid @RequestBody OtpRequest request
     ) {
-
         authService.requestOtp(
                 request.employeeId(),
                 request.email()
@@ -115,7 +119,6 @@ public class AuthController {
     public ResponseEntity<String> verifyRegistrationOtp(
             @Valid @RequestBody VerifyOtpRequest request
     ) {
-
         authService.verifyOtp(
                 request.employeeId(),
                 request.email(),
@@ -137,14 +140,35 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
 
-        Authentication authentication =
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                request.identifier().trim(),
-                                request.password()
-                        )
-                );
+        String identifier = request.identifier().trim();
 
+        // Capture request IP address
+        String ipAddress = httpRequest.getRemoteAddr();
+
+        Authentication authentication;
+
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            identifier,
+                            request.password()
+                    )
+            );
+
+        } catch (AuthenticationException exception) {
+
+            // Record failed login with IP address
+            auditService.record(
+                    identifier,
+                    "LOGIN_FAILED",
+                    "Unsuccessful login attempt.",
+                    ipAddress
+            );
+
+            throw exception;
+        }
+
+        // Create authenticated security context
         SecurityContext context =
                 SecurityContextHolder.createEmptyContext();
 
@@ -158,12 +182,21 @@ public class AuthController {
                 httpResponse
         );
 
+        // Determine user role
         String role = authentication.getAuthorities()
                 .stream()
                 .findFirst()
                 .map(authority -> authority.getAuthority())
                 .orElse("")
                 .replace("ROLE_", "");
+
+        // Record successful login with IP address
+        auditService.record(
+                authentication.getName(),
+                "LOGIN",
+                "User successfully logged in with role: " + role,
+                ipAddress
+        );
 
         return ResponseEntity.ok(
                 new LoginResponse(
@@ -180,7 +213,6 @@ public class AuthController {
     public ResponseEntity<CurrentUserResponse> currentUser(
             Authentication authentication
     ) {
-
         String role = authentication.getAuthorities()
                 .stream()
                 .findFirst()
@@ -202,7 +234,6 @@ public class AuthController {
     public ResponseEntity<String> requestPasswordReset(
             @Valid @RequestBody PasswordResetRequest request
     ) {
-
         String message = passwordResetService.requestResetOtp(
                 request.employeeId(),
                 request.email()
@@ -217,7 +248,6 @@ public class AuthController {
     public ResponseEntity<String> verifyPasswordReset(
             @Valid @RequestBody PasswordResetVerifyRequest request
     ) {
-
         passwordResetService.resetPassword(
                 request.employeeId(),
                 request.email(),

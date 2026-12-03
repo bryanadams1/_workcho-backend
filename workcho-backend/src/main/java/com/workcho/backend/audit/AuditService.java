@@ -15,14 +15,27 @@ public class AuditService {
         this.auditRepository = auditRepository;
     }
 
+    // Existing method - preserves compatibility
     @Transactional
     public void record(String username, String action, String details) {
+        record(username, action, details, null);
+    }
+
+    // New method - supports IP address tracking
+    @Transactional
+    public void record(
+            String username,
+            String action,
+            String details,
+            String ipAddress
+    ) {
 
         AuditLog log = new AuditLog();
 
         log.setUsername(username);
         log.setAction(action);
         log.setDetails(details);
+        log.setIpAddress(ipAddress);
 
         auditRepository.save(log);
     }

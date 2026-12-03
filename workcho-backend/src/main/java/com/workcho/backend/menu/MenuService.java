@@ -1,8 +1,11 @@
+
 package com.workcho.backend.menu;
 
 import com.workcho.backend.audit.AuditService;
 import com.workcho.backend.exception.ResourceNotFoundException;
 import com.workcho.backend.notification.NotificationService;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,19 +26,22 @@ public class MenuService {
     private final FoodOptionRepository foodOptionRepository;
     private final AuditService auditService;
     private final NotificationService notificationService;
+    private final HttpServletRequest httpServletRequest;
 
     public MenuService(
             WeeklyMenuRepository weeklyMenuRepository,
             MenuDayRepository menuDayRepository,
             FoodOptionRepository foodOptionRepository,
             AuditService auditService,
-            NotificationService notificationService) {
-
+            NotificationService notificationService,
+            HttpServletRequest httpServletRequest
+    ) {
         this.weeklyMenuRepository = weeklyMenuRepository;
         this.menuDayRepository = menuDayRepository;
         this.foodOptionRepository = foodOptionRepository;
         this.auditService = auditService;
         this.notificationService = notificationService;
+        this.httpServletRequest = httpServletRequest;
     }
 
     private String getCurrentUsername() {
@@ -54,11 +60,17 @@ public class MenuService {
         return authentication.getName();
     }
 
+    private String getClientIpAddress() {
+        return httpServletRequest.getRemoteAddr();
+    }
+
     // CREATE WEEKLY MENU
+
     @Transactional
     public WeeklyMenu createMenu(
             LocalDate monday,
-            LocalDateTime orderingClosesAt) {
+            LocalDateTime orderingClosesAt
+    ) {
 
         if (monday == null
                 || monday.getDayOfWeek() != DayOfWeek.MONDAY) {
@@ -93,7 +105,6 @@ public class MenuService {
         menu.setOpeningTime(monday.atStartOfDay());
         menu.setClosingTime(monday.plusDays(4).atTime(23, 59));
 
-        // Placeholder while the menu is a draft.
         // Actual ordering opening time is set when published.
         menu.setOrderingOpensAt(now);
         menu.setOrderingClosesAt(orderingClosesAt);
@@ -120,23 +131,27 @@ public class MenuService {
                 "Created weekly menu ID " + savedMenu.getId()
                         + " for " + savedMenu.getWeekStart()
                         + " to " + savedMenu.getWeekEnd()
-                        + ". Ordering closes at " + orderingClosesAt
+                        + ". Ordering closes at " + orderingClosesAt,
+                getClientIpAddress()
         );
 
         return savedMenu;
     }
 
     // ADD MEAL TO A DAY
+
     @Transactional
     public FoodOption addMeal(
             Long menuDayId,
             String mealName,
             String description,
-            String imageUrl) {
+            String imageUrl
+    ) {
 
         MenuDay day = menuDayRepository.findById(menuDayId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Menu day not found"));
+                        new ResourceNotFoundException("Menu day not found")
+                );
 
         WeeklyMenu menu = day.getWeeklyMenu();
 
@@ -172,19 +187,22 @@ public class MenuService {
                 "MEAL_ADDED",
                 "Added meal '" + cleanName
                         + "' to " + day.getDayOfWeek()
-                        + " for menu ID " + menu.getId()
+                        + " for menu ID " + menu.getId(),
+                getClientIpAddress()
         );
 
         return savedOption;
     }
 
     // PUBLISH WEEKLY MENU AND OPEN ORDERING
+
     @Transactional
     public WeeklyMenu publishMenu(Long menuId) {
 
         WeeklyMenu menu = weeklyMenuRepository.findById(menuId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Weekly menu not found"));
+                        new ResourceNotFoundException("Weekly menu not found")
+                );
 
         if (menu.getStatus() != MenuStatus.DRAFT) {
             throw new IllegalArgumentException(
@@ -240,19 +258,22 @@ public class MenuService {
                         + " for " + savedMenu.getWeekStart()
                         + " to " + savedMenu.getWeekEnd()
                         + ". Ordering opened at " + now
-                        + " and closes at " + savedMenu.getOrderingClosesAt()
+                        + " and closes at " + savedMenu.getOrderingClosesAt(),
+                getClientIpAddress()
         );
 
         return savedMenu;
     }
 
     // GET ALL MENUS
+
     @Transactional(readOnly = true)
     public List<WeeklyMenu> getAllMenus() {
         return weeklyMenuRepository.findAll();
     }
 
     // GET PUBLISHED MENUS
+
     @Transactional(readOnly = true)
     public List<WeeklyMenu> getPublishedMenus() {
 
@@ -263,6 +284,7 @@ public class MenuService {
     }
 
     // GET MENU DAYS
+
     @Transactional(readOnly = true)
     public List<MenuDay> getMenuDays(Long menuId) {
 
@@ -275,6 +297,7 @@ public class MenuService {
     }
 
     // GET MEALS FOR A DAY
+
     @Transactional(readOnly = true)
     public List<FoodOption> getFoodOptions(Long dayId) {
 

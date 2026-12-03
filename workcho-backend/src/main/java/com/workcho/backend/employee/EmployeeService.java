@@ -2,6 +2,9 @@
 package com.workcho.backend.employee;
 
 import com.workcho.backend.audit.AuditService;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -15,13 +18,16 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final AuditService auditService;
+    private final HttpServletRequest httpServletRequest;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
-            AuditService auditService
+            AuditService auditService,
+            HttpServletRequest httpServletRequest
     ) {
         this.employeeRepository = employeeRepository;
         this.auditService = auditService;
+        this.httpServletRequest = httpServletRequest;
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +75,8 @@ public class EmployeeService {
                 getCurrentUsername(),
                 "EMPLOYEE_CREATED",
                 "Created employee: " + savedEmployee.getEmployeeId()
-                        + " - " + savedEmployee.getFullName()
+                        + " - " + savedEmployee.getFullName(),
+                getClientIpAddress()
         );
 
         return EmployeeResponse.from(savedEmployee);
@@ -109,7 +116,8 @@ public class EmployeeService {
                 "EMPLOYEE_UPDATED",
                 "Updated employee: " + previousEmployeeId
                         + " to " + savedEmployee.getEmployeeId()
-                        + " - " + savedEmployee.getFullName()
+                        + " - " + savedEmployee.getFullName(),
+                getClientIpAddress()
         );
 
         return EmployeeResponse.from(savedEmployee);
@@ -133,7 +141,8 @@ public class EmployeeService {
                 active ? "EMPLOYEE_ACTIVATED" : "EMPLOYEE_DEACTIVATED",
                 (active ? "Activated employee: " : "Deactivated employee: ")
                         + savedEmployee.getEmployeeId()
-                        + " - " + savedEmployee.getFullName()
+                        + " - " + savedEmployee.getFullName(),
+                getClientIpAddress()
         );
 
         return EmployeeResponse.from(savedEmployee);
@@ -163,5 +172,9 @@ public class EmployeeService {
         }
 
         return authentication.getName();
+    }
+
+    private String getClientIpAddress() {
+        return httpServletRequest.getRemoteAddr();
     }
 }
